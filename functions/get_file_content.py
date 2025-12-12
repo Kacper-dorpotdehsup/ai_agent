@@ -1,6 +1,21 @@
 import os
 from config import MAX_CHARS_READ_PER_FILE
 
+from google.genai import types # pyright: ignore[reportMissingImports]
+schema_get_file_content = types.FunctionDeclaration(
+    name="get_file_content",
+    description="Returns content of a file in the specified path, constrained to the working directory.",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="The file path, relative to the working directory. Has to be provided.",
+            ),
+        },
+    ),
+)
+
 def get_file_content(working_directory, file_path):
     try:
         abs_working_dir = os.path.abspath(working_directory)

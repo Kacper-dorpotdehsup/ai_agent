@@ -1,8 +1,25 @@
+# SOMEHOW FIXES the call_function not recognizing adjacent modules :)
+import sys
+sys.path.append('./functions')
+#---
 import os
 from dotenv import load_dotenv # pyright: ignore[reportMissingImports]
 from google import genai
 import argparse
 from google.genai import types # pyright: ignore[reportMissingImports]
+from prompts import system_prompt
+from functions.get_files_info import schema_get_files_info
+from functions.get_file_content import schema_get_file_content
+from functions.run_python_file import schema_run_python_file
+from functions.write_file import schema_write_file
+from functions.call_function import call_function
+
+available_functions = types.Tool(
+    function_declarations=[schema_get_files_info, 
+                           schema_get_file_content,
+                           schema_run_python_file,
+                           schema_write_file],
+)
 
 load_dotenv()
 api_key = os.environ.get("GEMINI_API_KEY")
@@ -18,7 +35,10 @@ messages = [types.Content(role="user", parts=[types.Part(text=args.user_prompt)]
 
 response = client.models.generate_content(
     model = 'gemini-2.5-flash-lite', # Using different model, it's more reliable.
-    contents = messages
+    contents = messages,
+    config=types.GenerateContentConfig(
+        tools=[available_functions], system_instruction=system_prompt
+    )
 )
 if response.usage_metadata == None:
     raise RuntimeError("Couldn't get usage_metadata (failed request?)")
@@ -29,4 +49,16 @@ if args.verbose:
             f"Response tokens: {response.usage_metadata.candidates_token_count}",
             sep="\n"
     )
-print(response.text)
+
+
+call_responses = []
+if len(response.function_calls) == 0:
+    print(response.text)
+else:
+    for function_call_part in response.function_calls:
+        call_response = call_function(function_call_part)
+        if not call_response.parts[0].function_response.response:
+            raise Exception("Error: AI Function call didn't return expected data")
+        call_responses.append(call_response.parts[0])
+        if args.verbose:
+            print(f"-> {call_response.parts[0].function_response.response}")

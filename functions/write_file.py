@@ -1,5 +1,24 @@
 import os
 
+from google.genai import types # pyright: ignore[reportMissingImports]
+schema_write_file = types.FunctionDeclaration(
+    name="write_file",
+    description="Overrides the specified files content with new content in the specified path, constrained to the working directory.",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="The file path, relative to the working directory. Has to be provided.",
+            ),
+            "content": types.Schema(
+                type=types.Type.STRING,
+                description="The new content. Has to be provided.",
+            ),
+        },
+    ),
+)
+
 def write_file(working_directory, file_path, content):
     try:
         abs_working_dir = os.path.abspath(working_directory)
