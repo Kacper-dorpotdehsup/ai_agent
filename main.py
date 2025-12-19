@@ -33,32 +33,44 @@ parser.add_argument("--verbose", action="store_true", help="Enable verbose outpu
 args = parser.parse_args()
 messages = [types.Content(role="user", parts=[types.Part(text=args.user_prompt)])]
 
-response = client.models.generate_content(
-    model = 'gemini-2.5-flash-lite', # Using different model, it's more reliable.
-    contents = messages,
-    config=types.GenerateContentConfig(
-        tools=[available_functions], system_instruction=system_prompt
+for _ in range(20):
+    response = client.models.generate_content(
+        model = 'gemini-2.5-flash', # Using different model, it's more reliable.
+        contents = messages,
+        config=types.GenerateContentConfig(
+            tools=[available_functions], system_instruction=system_prompt
+        )
     )
-)
-if response.usage_metadata == None:
-    raise RuntimeError("Couldn't get usage_metadata (failed request?)")
+    if response.usage_metadata == None:
+        raise RuntimeError("Couldn't get usage_metadata (failed request?)")
 
-if args.verbose:
-    print(  f"User prompt: {args.user_prompt}",
-            f"Prompt tokens: {response.usage_metadata.prompt_token_count}",
-            f"Response tokens: {response.usage_metadata.candidates_token_count}",
-            sep="\n"
-    )
+    if args.verbose:
+        print(  f"User prompt: {args.user_prompt}",
+                f"Prompt tokens: {response.usage_metadata.prompt_token_count}",
+                f"Response tokens: {response.usage_metadata.candidates_token_count}",
+                sep="\n"
+        )
 
 
-call_responses = []
-if len(response.function_calls) == 0:
-    print(response.text)
-else:
-    for function_call_part in response.function_calls:
-        call_response = call_function(function_call_part)
-        if not call_response.parts[0].function_response.response:
-            raise Exception("Error: AI Function call didn't return expected data")
-        call_responses.append(call_response.parts[0])
-        if args.verbose:
-            print(f"-> {call_response.parts[0].function_response.response}")
+    call_responses = []
+    if response.function_calls == None or len(response.function_calls) == 0:
+        print(response.text)
+        break
+    else:
+        # supposed to iterated over candidates for some reason (probly a good one xd)?
+        for candit in response.candidates:
+            messages.append(candit.content)
+        for function_call_part in response.function_calls:
+            call_response = call_function(function_call_part)
+            if not call_response.parts[0].function_response.response:
+                raise Exception("Error: AI Function call didn't return expected data")
+            call_responses.append(call_response.parts[0])
+
+            messages.append(
+                types.Content(role="user", parts=[types.Part(text=call_response.parts[0].function_response.response["result"])])
+            )
+
+            if args.verbose:
+                print(f"-> {call_response.parts[0].function_response.response}")
+    
+    
